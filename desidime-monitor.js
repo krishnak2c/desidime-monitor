@@ -10,18 +10,23 @@
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const cheerio = require('cheerio');
 
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
-const POLL_INTERVAL_MS = 15 * 60 * 1000;  // 15 min
+const POLL_INTERVAL_MS = 60 * 1000;  // 1 min
 const rawThreshold = process.env.HOTNESS_THRESHOLD;
 const HOTNESS_THRESHOLD = rawThreshold ? parseInt(rawThreshold, 10) || 0 : 500;
+const SWIGGY_TEMP_FLOOR = 10;       // Swiggy deals above this temp always shown
 const SEEN_FILE = process.env.SEEN_FILE || '/tmp/.desidime-seen.json';
+
+const isSwiggy = d => /\bswiggy\b/i.test(d.title);
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 
 // ─── STATE ────────────────────────────────────────────────────────────────────
 let seenDeals = new Set();
+let seenDirty = false;
 
 function loadSeen() {
   try {
@@ -36,8 +41,10 @@ function loadSeen() {
 }
 
 function saveSeen() {
+  if (!seenDirty) return;
   try {
     fs.writeFileSync(SEEN_FILE, JSON.stringify([...seenDeals]), 'utf8');
+    seenDirty = false;
   } catch (e) {
     console.error('[warn] save seen error:', e.message);
   }
@@ -46,11 +53,8 @@ function saveSeen() {
 // ─── HTTP ─────────────────────────────────────────────────────────────────────
 
 function fetchUrl(url) {
-  // Cache buster forces full SSR HTML (not Turbolinks JS partial)
-  const sep = url.includes('?') ? '&' : '?';
-  const fullUrl = url + sep + '_t=' + Date.now();
   return new Promise((resolve, reject) => {
-    https.get(fullUrl, {
+    const req = https.get(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36',
         'Accept': 'text/html',
@@ -60,10 +64,17 @@ function fetchUrl(url) {
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
-        if (res.statusCode >= 200 && res.statusCode < 300) resolve(data);
-        else reject(new Error(`HTTP ${res.statusCode}`));
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          resolve(data);
+        } else if (res.statusCode === 429 || res.statusCode === 503) {
+          reject(new Error(`HTTP ${res.statusCode} (rate limited)`));
+        } else {
+          reject(new Error(`HTTP ${res.statusCode}`));
+        }
       });
-    }).on('error', reject);
+    });
+    req.setTimeout(30000, () => { req.destroy(); reject(new Error('DesiDime timeout')); });
+    req.on('error', reject);
   });
 }
 
@@ -106,74 +117,38 @@ function sendTelegram(message) {
 
 // ─── PARSE ────────────────────────────────────────────────────────────────────
 
-// HTML entity decoder (must be before parseDeals — referenced inside)
-const he = {
-  decode: s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-                  .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-                  .replace(/&#8377;/g, '₹'),
-};
-
 /**
- * Parse deals from DesiDime HTML.
+ * Parse deals from DesiDime HTML using Cheerio.
  * Returns [{ temp, title, price, url, dealId }]
  */
 function parseDeals(html) {
   const deals = [];
-  const tempRegex = />(\d+)°<\/span>/g;
-  let m;
+  const $ = cheerio.load(html);
+  $('article.deal-card').each((i, article) => {
+    const $a = $(article);
 
-  while ((m = tempRegex.exec(html)) !== null) {
-    const temp = parseInt(m[1], 10);
-    const pos = m.index;
+    // Temperature — skip "New" deals without numeric value
+    const tempText = $a.find('[class*="hotness_value_"]').text().trim();
+    const tempMatch = tempText.match(/(\d+)/);
+    if (!tempMatch) return;
+    const temp = parseInt(tempMatch[1], 10);
 
-    // Look ahead up to 800 chars for title + price
-    const ahead = html.slice(pos, pos + 800);
-
-    // Title
-    let title = '';
-    const titleMatch = ahead.match(/<span\s+class="font-medium">([^<]+)</);
-    if (titleMatch) {
-      // Carousel format: title inside font-medium span
-      title = he.decode(titleMatch[1].trim());
-    } else {
-      // Sidebar format: plain text after </span> closing the temperature span
-      const spanEnd = ahead.indexOf('</span>');
-      if (spanEnd !== -1) {
-        const afterSpan = ahead.slice(spanEnd + 7); // skip '</span>'
-        const textEnd = afterSpan.search(/<|$/);
-        title = he.decode(afterSpan.slice(0, textEnd).trim());
-      }
-    }
+    // Title + URL from custom-card-title anchor
+    const $titleLink = $a.find('.custom-card-title a');
+    const title = $titleLink.text().trim();
+    const url = $titleLink.attr('href') || '';
+    if (!title || !url) return;
 
     // Price
-    const priceMatch = ahead.match(/₹\s*([\d,]+)/);
+    const priceMatch = $a.text().match(/₹\s*([\d,]+)/);
     const price = priceMatch ? '₹' + priceMatch[1] : '';
 
-    // Find wrapping <a href="/deals/..."> — use lastIndexOf for correctness
-    // (CDN image URLs between <a> and temp span can exceed 800 chars)
-    const htmlBefore = html.slice(0, pos);
-    const hrefPos = htmlBefore.lastIndexOf('href="/deals/');
-    const url = hrefPos !== -1
-      ? html.slice(hrefPos + 6, html.indexOf('"', hrefPos + 6))
-      : '';
+    // Deal ID (article attr, fallback to URL trailing digits)
+    const dealId = $a.attr('data-gtm-deal-id') || (url.match(/(\d+)$/) || [])[1] || url;
 
-    // Deal ID from URL (last numeric segment, strip query string first)
-    const cleanUrl = url.split('?')[0];
-    const idMatch = cleanUrl.match(/(\d+)$/);
-    const dealId = idMatch ? idMatch[1] : url;
-
-    if (title && url) {
-      deals.push({ temp, title, price, url, dealId });
-    }
-  }
-
-  // Deduplicate by dealId (carousel + main feed often list same deals)
-  const seen = new Set();
-  return deals.filter(d => {
-    if (seen.has(d.dealId)) return false;
-    seen.add(d.dealId);
-    return true;
+    deals.push({ temp, title, price, url, dealId });
   });
+  return deals;
 }
 
 // ─── POLL ─────────────────────────────────────────────────────────────────────
@@ -182,13 +157,21 @@ async function poll() {
   try {
     console.log(`[poll ${new Date().toLocaleTimeString()}] Fetching...`);
     const html = await fetchUrl('https://www.desidime.com/new');
+
     const allDeals = parseDeals(html);
 
     const hotDeals = allDeals
-      .filter(d => d.temp >= HOTNESS_THRESHOLD)
-      .sort((a, b) => b.temp - a.temp);
+      .filter(d => d.temp >= HOTNESS_THRESHOLD || (isSwiggy(d) && d.temp > SWIGGY_TEMP_FLOOR))
+      .sort((a, b) => {
+        // Swiggy deals to bottom, rest sorted by temp descending
+        const aS = isSwiggy(a);
+        const bS = isSwiggy(b);
+        if (aS !== bS) return aS ? 1 : -1;
+        return b.temp - a.temp;
+      });
 
-    console.log(`[poll] ${allDeals.length} deals, ${hotDeals.length} >= ${HOTNESS_THRESHOLD}°`);
+    const swiggyCount = hotDeals.filter(isSwiggy).length;
+    console.log(`[poll] ${allDeals.length} deals, ${hotDeals.length} >= ${HOTNESS_THRESHOLD}° (${swiggyCount} Swiggy)`);
 
     const newHot = hotDeals.filter(d => !seenDeals.has(d.dealId));
 
@@ -199,13 +182,12 @@ async function poll() {
 
       const lines = ['🔥 <b>DesiDime Hot Deals</b>', ''];
       for (const deal of newHot.slice(0, 10)) {
-        const fire = deal.temp >= 400 ? '🔥' : deal.temp >= 250 ? '💥' : '🔥';
+        const prefix = isSwiggy(deal) ? '🍝' : (deal.temp >= 400 ? '🔥' : '💥');
         const dealUrl = `https://www.desidime.com${deal.url}`;
         lines.push(
-          `${fire} <b>${deal.temp}°</b> ${htmlEscape(deal.title)}`,
+          `${prefix} <b>${deal.temp}°</b> ${htmlEscape(deal.title)}`,
           `   ${deal.price}  •  <a href="${dealUrl}">View Deal</a>`
         );
-        seenDeals.add(deal.dealId);
       }
       if (newHot.length > 10) {
         lines.push(`   ... and ${newHot.length - 10} more`);
@@ -216,11 +198,13 @@ async function poll() {
     }
 
     // Mark all processed
-    hotDeals.forEach(d => seenDeals.add(d.dealId));
+    for (const d of hotDeals) {
+      if (!seenDeals.has(d.dealId)) { seenDeals.add(d.dealId); seenDirty = true; }
+    }
     saveSeen();
 
   } catch (e) {
-    console.error('[poll] Error:', e.message);
+    console.error(`[poll] Error: ${e.message}`);
   }
 }
 
@@ -263,10 +247,11 @@ console.log('══════════════════════�
 console.log('  DesiDime Hot Deal Monitor');
 console.log(`  Threshold: ${HOTNESS_THRESHOLD}°`);
 console.log(`  Interval:  ${POLL_INTERVAL_MS / 60000} min`);
+console.log(`  Swiggy:    >${SWIGGY_TEMP_FLOOR}° 🍝`);
 console.log(`  Telegram:  ${TELEGRAM_BOT_TOKEN ? '✅ Configured' : '❌ Not set'}`);
 console.log('══════════════════════════════════════════');
 
 loadSeen();
 startServer();
-poll();
-setInterval(poll, POLL_INTERVAL_MS);
+async function run() { await poll(); setTimeout(run, POLL_INTERVAL_MS); }
+run();
