@@ -1,0 +1,12 @@
+{
+  "name": "desidime-monitor",
+  "version": "1.0.0",
+  "description": "DesiDime hot deal monitor — polls every 15 min, sends Telegram alerts for deals ≥ 100°",
+  "main": "desidime-monitor.js",
+  "scripts": {
+    "start": "node desidime-monitor.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
