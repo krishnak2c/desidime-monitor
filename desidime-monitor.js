@@ -14,7 +14,7 @@ const path = require('path');
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
 const POLL_INTERVAL_MS = 15 * 60 * 1000;  // 15 min
 const HOTNESS_THRESHOLD = 100;
-const SEEN_FILE = path.join(__dirname, '.desidime-seen.json');
+const SEEN_FILE = process.env.SEEN_FILE || '/tmp/.desidime-seen.json';
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
