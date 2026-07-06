@@ -15,11 +15,10 @@ const cheerio = require('cheerio');
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
 const POLL_INTERVAL_MS = 60 * 1000;  // 1 min
 const rawThreshold = process.env.HOTNESS_THRESHOLD;
-const HOTNESS_THRESHOLD = rawThreshold ? parseInt(rawThreshold, 10) || 0 : 500;
-const SWIGGY_TEMP_FLOOR = 10;       // Swiggy deals above this temp always shown
+const HOTNESS_THRESHOLD = rawThreshold ? parseInt(rawThreshold, 10) || 0 : 100;
 const SEEN_FILE = process.env.SEEN_FILE || '/tmp/.desidime-seen.json';
 
-const isSwiggy = d => /\bswiggy\b/i.test(d.title);
+const isFoodDeal = d => /\b(swiggy|instamart)\b/i.test(d.title);
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
@@ -161,17 +160,17 @@ async function poll() {
     const allDeals = parseDeals(html);
 
     const hotDeals = allDeals
-      .filter(d => d.temp >= HOTNESS_THRESHOLD || (isSwiggy(d) && d.temp > SWIGGY_TEMP_FLOOR))
+      .filter(d => d.temp >= HOTNESS_THRESHOLD || isFoodDeal(d))
       .sort((a, b) => {
-        // Swiggy deals to bottom, rest sorted by temp descending
-        const aS = isSwiggy(a);
-        const bS = isSwiggy(b);
+        // Food deals to bottom, rest sorted by temp descending
+        const aS = isFoodDeal(a);
+        const bS = isFoodDeal(b);
         if (aS !== bS) return aS ? 1 : -1;
         return b.temp - a.temp;
       });
 
-    const swiggyCount = hotDeals.filter(isSwiggy).length;
-    console.log(`[poll] ${allDeals.length} deals, ${hotDeals.length} >= ${HOTNESS_THRESHOLD}° (${swiggyCount} Swiggy)`);
+    const foodCount = hotDeals.filter(isFoodDeal).length;
+    console.log(`[poll] ${allDeals.length} deals, ${hotDeals.length} >= ${HOTNESS_THRESHOLD}° (${foodCount} food)`);
 
     const newHot = hotDeals.filter(d => !seenDeals.has(d.dealId));
 
@@ -182,7 +181,7 @@ async function poll() {
 
       const lines = ['🔥 <b>DesiDime Hot Deals</b>', ''];
       for (const deal of newHot.slice(0, 10)) {
-        const prefix = isSwiggy(deal) ? '🍝' : (deal.temp >= 400 ? '🔥' : '💥');
+        const prefix = isFoodDeal(deal) ? '🍝' : (deal.temp >= 400 ? '🔥' : '💥');
         const dealUrl = `https://www.desidime.com${deal.url}`;
         lines.push(
           `${prefix} <b>${deal.temp}°</b> ${htmlEscape(deal.title)}`,
@@ -247,7 +246,7 @@ console.log('══════════════════════�
 console.log('  DesiDime Hot Deal Monitor');
 console.log(`  Threshold: ${HOTNESS_THRESHOLD}°`);
 console.log(`  Interval:  ${POLL_INTERVAL_MS / 60000} min`);
-console.log(`  Swiggy:    >${SWIGGY_TEMP_FLOOR}° 🍝`);
+  console.log(`  Swiggy/Instamart: 🍝`);
 console.log(`  Telegram:  ${TELEGRAM_BOT_TOKEN ? '✅ Configured' : '❌ Not set'}`);
 console.log('══════════════════════════════════════════');
 
