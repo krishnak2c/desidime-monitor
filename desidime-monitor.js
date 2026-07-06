@@ -192,7 +192,7 @@ async function poll() {
         const fire = deal.temp >= 400 ? '🔥' : deal.temp >= 250 ? '💥' : '🔥';
         const dealUrl = `https://www.desidime.com${deal.url}`;
         lines.push(
-          `${fire} <b>${deal.temp}°</b> ${deal.title}`,
+          `${fire} <b>${deal.temp}°</b> ${htmlEscape(deal.title)}`,
           `   ${deal.price}  •  <a href="${dealUrl}">View Deal</a>`
         );
         seenDeals.add(deal.dealId);
@@ -212,6 +212,12 @@ async function poll() {
   } catch (e) {
     console.error('[poll] Error:', e.message);
   }
+}
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+
+function htmlEscape(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 // ─── HTTP SERVER ──────────────────────────────────────────────────────────────

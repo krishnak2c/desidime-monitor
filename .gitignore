@@ -1,3 +1,17 @@
 .desidime-seen.json
 .slim/
 ~/
+.sisyphus/
+QA-Automation-Career-Tracker/
+advance/
+squashfs-root/
+preview/
+icons/
+wallpaper/
+com.android.*
+com.miui.*
+framework-*
+miui.*
+miwallpaper
+session-*.md
+*.mtz
