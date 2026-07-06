@@ -42,7 +42,7 @@ The file is `desidime-monitor.js` in the project root (`/home/krishna/AI/Opencod
 2. Run the updated `parseDeals()` against it.
 3. Assert all 5 fields are populated and non-empty for ≥3 deals.
 4. Assert all deal IDs are numeric.
-5. Assert Swiggy filter still works: `/\bswiggy\b/i` check on `d.title`.
+5. Assert food deals still work: `/\b(swiggy|instamart)\b/i` check on `d.title` (no temp floor, always shown).
 6. If validation fails, return to Phase 3.
 
 ### Phase 5 — Deploy
