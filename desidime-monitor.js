@@ -13,7 +13,8 @@ const path = require('path');
 
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
 const POLL_INTERVAL_MS = 15 * 60 * 1000;  // 15 min
-const HOTNESS_THRESHOLD = 100;
+const rawThreshold = process.env.HOTNESS_THRESHOLD;
+const HOTNESS_THRESHOLD = rawThreshold ? parseInt(rawThreshold, 10) || 0 : 500;
 const SEEN_FILE = process.env.SEEN_FILE || '/tmp/.desidime-seen.json';
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -79,15 +80,24 @@ function sendTelegram(message) {
       parse_mode: 'HTML',
       disable_web_page_preview: false,
     });
+    const bodyBytes = Buffer.byteLength(body);
     const url = new URL(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`);
     const req = https.request(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+      headers: { 'Content-Type': 'application/json', 'Content-Length': bodyBytes },
     }, res => {
       let d = '';
       res.on('data', c => d += c);
-      res.on('end', () => res.statusCode === 200 ? resolve() : reject(new Error(`HTTP ${res.statusCode}`)));
+      res.on('end', () => {
+        if (res.statusCode === 200) {
+          console.log(`[tg] ✅ Sent (${bodyBytes}B)`);
+          resolve();
+        } else {
+          reject(new Error(`HTTP ${res.statusCode}: ${d.slice(0, 200)}`));
+        }
+      });
     });
+    req.setTimeout(15000, () => { req.destroy(); reject(new Error('Telegram timeout')); });
     req.on('error', reject);
     req.write(body);
     req.end();
