@@ -1,0 +1,11 @@
+{
+  "name": "hermes-lkgp",
+  "strategy": "lkgp",
+  "enabled": true,
+  "models": [
+    { "kind": "model", "model": "openrouter/nousresearch/hermes-3-llama-3.1-405b:free", "weight": 1 },
+    { "kind": "model", "model": "opencode/north-mini-code-free", "weight": 1 },
+    { "kind": "model", "model": "opencode/deepseek-v4-flash-free", "weight": 1 }
+  ],
+  "config": {}
+}

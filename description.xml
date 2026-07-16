@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<theme>
+<version><![CDATA[1.0.3]]></version>
+<uiVersion>17</uiVersion>
+<author><![CDATA[Shrek]]></author>
+<designer><![CDATA[Shrek]]></designer>
+<title><![CDATA[Shadow Chaser]]></title>
+<description><![CDATA[Welcome to Shrek's latest "Shadow" series theme — Shadow Chaser. This is a high-quality, texture-rich premium theme.
+1. Lockscreen: Tap the white bar at the bottom to open the customization panel. Supports wallpaper, time, date, notification, music, and bottom button customization.
+Wallpaper: Supports custom wallpapers. Comes with 18 beautiful built-in wallpapers. Syncs with desktop wallpaper. 3 depth-of-field style adjustments. Supports wallpaper dimming and dark overlay. Changing lockscreen wallpaper won't revert to default. Unlocking is smooth and satisfying.
+Date/Time: Font, style, color, and transparency adjustments. Syncs with desktop clock.
+Notifications: Background color and transparency adjustment. Two fullscreen music styles. Fixes HyperOS track-switching bug.
+Bottom Buttons: Flashlight and camera — color and transparency adjustable. Long-press to activate (press and hold, then release).
+Control Center: Swipe down on the top-right white bar to open lockscreen control center with quick-toggles and data display.
+Lockscreen Island: Swipe music down → music island. Swipe notifications down → notification island.
+Notification Stacking: More than 2 notifications stack automatically.
+2. Icons: 1000+ HD textured icons. Aggressive shadows that emphasize the main subject.
+3. Status Bar: Fully redesigned — intuitive, benchmark-setting. Larger battery font for precise percentage display.
+4. Global Theme: Minimalist textured global theme. Textured but not greasy — refreshing and clean.
+Feedback: QQ 961879814, 914860203. WeChat: wx1412247270. Official Account: Shrek Themes. Thank you for your support!]]></description>
+<appName/>
+<authors>
+<author locale="zh_CN"><![CDATA[Shrek]]></author>
+</authors>
+<designers>
+<designer locale="zh_CN"><![CDATA[Shrek]]></designer>
+</designers>
+<titles>
+<title locale="zh_CN"><![CDATA[Shadow Chaser]]></title>
+</titles>
+<descriptions>
+<description locale="zh_CN"><![CDATA[Welcome to Shrek's latest "Shadow" series theme — Shadow Chaser. This is a high-quality, texture-rich premium theme.
+1. Lockscreen: Tap the white bar at the bottom to open the customization panel. Supports wallpaper, time, date, notification, music, and bottom button customization.
+Wallpaper: Supports custom wallpapers. Comes with 18 beautiful built-in wallpapers. Syncs with desktop wallpaper. 3 depth-of-field style adjustments. Supports wallpaper dimming and dark overlay. Changing lockscreen wallpaper won't revert to default. Unlocking is smooth and satisfying.
+Date/Time: Font, style, color, and transparency adjustments. Syncs with desktop clock.
+Notifications: Background color and transparency adjustment. Two fullscreen music styles. Fixes HyperOS track-switching bug.
+Bottom Buttons: Flashlight and camera — color and transparency adjustable. Long-press to activate (press and hold, then release).
+Control Center: Swipe down on the top-right white bar to open lockscreen control center with quick-toggles and data display.
+Lockscreen Island: Swipe music down → music island. Swipe notifications down → notification island.
+Notification Stacking: More than 2 notifications stack automatically.
+2. Icons: 1000+ HD textured icons. Aggressive shadows that emphasize the main subject.
+3. Status Bar: Fully redesigned — intuitive, benchmark-setting. Larger battery font for precise percentage display.
+4. Global Theme: Minimalist textured global theme. Textured but not greasy — refreshing and clean.
+Feedback: QQ 961879814, 914860203. WeChat: wx1412247270. Official Account: Shrek Themes. Thank you for your support!]]></description>
+</descriptions>
+<appNames/>
+<miuiAdapterVersion>3.2</miuiAdapterVersion>
+</theme>

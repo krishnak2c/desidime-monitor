@@ -10,7 +10,6 @@
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
-const cheerio = require('cheerio');
 
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
 const POLL_INTERVAL_MS = 60 * 1000;  // 1 min
@@ -117,36 +116,35 @@ function sendTelegram(message) {
 // ─── PARSE ────────────────────────────────────────────────────────────────────
 
 /**
- * Parse deals from DesiDime HTML using Cheerio.
+ * Parse deals from DesiDime HTML using regex.
  * Returns [{ temp, title, price, url, dealId }]
  */
 function parseDeals(html) {
   const deals = [];
-  const $ = cheerio.load(html);
-  $('article.deal-card').each((i, article) => {
-    const $a = $(article);
+  const articleRegex = /<article[^>]*class="[^"]*\bdeal-card\b[^"]*"[^>]*data-gtm-deal-id="(\d+)"[^>]*>([\s\S]*?)<\/article>/gi;
+
+  let match;
+  while ((match = articleRegex.exec(html)) !== null) {
+    const dealId = match[1];
+    const cardHtml = match[2];
 
     // Temperature — skip "New" deals without numeric value
-    const tempText = $a.find('[class*="hotness_value_"]').text().trim();
-    const tempMatch = tempText.match(/(\d+)/);
-    if (!tempMatch) return;
+    const tempMatch = cardHtml.match(/hotness_value_\d+[^>]*>\s*(\d+)\s*°/);
+    if (!tempMatch) continue;
     const temp = parseInt(tempMatch[1], 10);
 
     // Title + URL from custom-card-title anchor
-    const $titleLink = $a.find('.custom-card-title a');
-    const title = $titleLink.text().trim();
-    const url = $titleLink.attr('href') || '';
-    if (!title || !url) return;
+    const titleLinkMatch = cardHtml.match(/custom-card-title[^]*?<a[^>]*href="\/deals\/([^"]+)"[^>]*>([^<]+)</);
+    if (!titleLinkMatch) continue;
+    const url = '/deals/' + titleLinkMatch[1];
+    const title = titleLinkMatch[2].trim();
 
     // Price
-    const priceMatch = $a.text().match(/₹\s*([\d,]+)/);
+    const priceMatch = cardHtml.match(/₹\s*([\d,]+)/);
     const price = priceMatch ? '₹' + priceMatch[1] : '';
 
-    // Deal ID (article attr, fallback to URL trailing digits)
-    const dealId = $a.attr('data-gtm-deal-id') || (url.match(/(\d+)$/) || [])[1] || url;
-
     deals.push({ temp, title, price, url, dealId });
-  });
+  }
   return deals;
 }
 

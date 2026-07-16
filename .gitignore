@@ -15,3 +15,4 @@ miui.*
 miwallpaper
 session-*.md
 *.mtz
+node_modules/
