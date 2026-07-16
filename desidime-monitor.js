@@ -238,6 +238,17 @@ function startServer() {
   });
 }
 
+// ─── GRACEFUL SHUTDOWN ──────────────────────────────────────────────────────────
+
+function shutdown(signal) {
+  console.log(`[shutdown] ${signal} received — saving state and exiting`);
+  saveSeen();
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT',  () => shutdown('SIGINT'));
+
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
 
 console.log('══════════════════════════════════════════');
